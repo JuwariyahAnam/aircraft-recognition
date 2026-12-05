@@ -55,6 +55,42 @@ h1 { font-weight: 200; font-size: clamp(42px, 4.6vw, 68px); line-height: 1.02; l
 .drop .small { font-size: 12px; color: var(--muted); }
 .drop .file { font-size: 12px; color: var(--accent); }
 .drop.disabled { opacity: .55; cursor: not-allowed; }
+.live { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.livebtn { display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(255,255,255,.02); border: 1px solid var(--line); color: var(--text);
+  padding: 11px 12px; font: inherit; font-size: 13px; font-weight: 300; cursor: pointer; transition: border-color .25s, background .25s; }
+.livebtn svg { width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.livebtn:hover:not(:disabled) { border-color: var(--accent); }
+.livebtn:disabled { opacity: .5; cursor: not-allowed; }
+.livebtn.rec { border-color: var(--accent); background: rgba(255,77,31,.08); }
+.livebtn.rec svg { animation: blink 1s ease-in-out infinite; }
+.cam { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.86); display: none; place-items: center; padding: 20px; }
+.cam.show { display: grid; }
+.cam .box { width: min(720px, 100%); display: grid; gap: 14px; }
+.cam video { width: 100%; max-height: 70vh; background: #000; border: 1px solid var(--line); object-fit: contain; }
+.cam .row { display: flex; gap: 10px; justify-content: center; }
+.cam .row button { min-width: 140px; }
+.cam .hint2 { text-align: center; font-size: 13px; color: var(--muted); font-weight: 300; }
+.history { display: grid; gap: 6px; }
+.hist { display: grid; grid-template-columns: 54px 1fr auto; gap: 12px; align-items: center; text-align: left; background: rgba(255,255,255,.02);
+  border: 1px solid var(--line-soft); color: var(--text); padding: 6px 10px 6px 6px; font: inherit; cursor: pointer; transition: border-color .25s; }
+.hist:hover { border-color: var(--line); }
+.hist img { width: 54px; height: 38px; object-fit: cover; display: block; background: #111; }
+.hist .hn { font-size: 13px; font-weight: 300; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hist .hf { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hist .hp { font-size: 13px; color: var(--accent); }
+.hist.low .hp { color: var(--amber); }
+.hist.old { cursor: default; opacity: .7; }
+.hist-clear { background: none; border: 0; color: var(--dim); font: inherit; font-size: 12px; cursor: pointer; padding: 0; margin-left: 8px; }
+.hist-clear:hover { color: var(--muted); }
+.slots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.slots .drop { min-height: 120px; }
+.cmp-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+.ccard img { width: 100%; height: 190px; object-fit: contain; background: #0b0b0b; display: block; margin: 10px 0 12px; border: 1px solid var(--line-soft); }
+.ccard .big2 { font-size: 22px; font-weight: 300; color: #F4F4F4; }
+.ccard .big2 em { font-style: normal; color: var(--accent); font-size: 16px; margin-left: 6px; }
+.verdict { margin-top: 14px; font-size: 16px; line-height: 1.6; color: #E4E4E4; font-weight: 300; }
+.verdict b { font-weight: 500; color: #fff; }
+@media (max-width: 760px) { .slots, .cmp-cards { grid-template-columns: 1fr; } }
 .note-off { font-size: 12.5px; line-height: 1.55; color: var(--muted); margin-top: 10px; display: none; }
 .note-off.show { display: block; }
 .note-off a { color: var(--text); }
@@ -217,6 +253,10 @@ footer a { color: var(--muted); }
         <span class="small">or click to choose a file</span>
         <span class="file" id="file-name"></span>
       </label>
+      <div class="live" role="group" aria-label="Live input">
+        <button type="button" class="livebtn" id="cam-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Use camera</button>
+        <button type="button" class="livebtn" id="mic-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Record sound</span></button>
+      </div>
       <p class="note-off" id="note-off">Recognition switches on once the trained models are published to this site
         (Step 11 of the notebook). Until then you can explore the 3D aircraft and the hand-control simulation, or
         <a href="https://colab.research.google.com/github/JuwariyahAnam/aircraft-recognition/blob/main/notebooks/Aircraft_Recognition_Colab.ipynb">run the full app in Colab</a>.</p>
@@ -226,6 +266,10 @@ footer a { color: var(--muted); }
         <button class="ac" data-cls="fighter_jet" data-key="f16" aria-pressed="false"><span class="n">F-16D Block 60</span><span class="t">Fighter jet</span></button>
         <button class="ac" data-cls="helicopter" data-key="sh60" aria-pressed="false"><span class="n">SH-60B Seahawk</span><span class="t">Helicopter</span></button>
         <button class="ac" data-cls="propeller" data-key="" aria-pressed="false"><span class="n">High-wing prop plane</span><span class="t">Propeller aircraft</span></button>
+      </div>
+      <div id="history-wrap" hidden>
+        <div class="sub">Recent<button type="button" class="hist-clear" id="hist-clear">Clear</button></div>
+        <div class="history" id="history"></div>
       </div>
     </section>
 
@@ -257,6 +301,24 @@ footer a { color: var(--muted); }
 
   <div id="evidence"></div>
   <div id="breakdown"></div>
+
+  <section class="section" id="compare-sec">
+    <h2>Compare two files</h2>
+    <p class="lede2">Drop two files to see them side by side: two photos of different aircraft, or the same aircraft as a photo and as a sound recording. Each is analysed separately, then the two answers are compared.</p>
+    <div class="slots">
+      <label class="drop slot"><input type="file" data-slot="0" accept="image/*,video/*,audio/*,.wav,.mp3,.flac,.ogg,.m4a"><span class="big">First file</span><span class="small">photo, video or sound</span><span class="file"></span></label>
+      <label class="drop slot"><input type="file" data-slot="1" accept="image/*,video/*,audio/*,.wav,.mp3,.flac,.ogg,.m4a"><span class="big">Second file</span><span class="small">photo, video or sound</span><span class="file"></span></label>
+    </div>
+    <div id="compare-out"></div>
+  </section>
+
+  <div class="cam" id="cam" role="dialog" aria-modal="true" aria-label="Camera">
+    <div class="box">
+      <video id="cam-video" playsinline muted></video>
+      <div class="hint2">Point the camera at an aircraft (or at a photo of one), then take the picture.</div>
+      <div class="row"><button type="button" class="livebtn" id="cam-shot">Take picture</button><button type="button" class="livebtn" id="cam-cancel">Cancel</button></div>
+    </div>
+  </div>
 
   <footer>
     AERO-ID: explainable multimodal aircraft recognition. U-Net segmentation, ResNet-18 classifiers tuned by Particle Swarm
@@ -447,7 +509,20 @@ window.__AERO_MODELS = {};
     loadingPanel("Reading the file…");
     try {
       const r = await AeroInfer.analyse(file, (m) => { const p = $("progress"); if (p) p.textContent = m; caption("", m, { pulse: true }); });
+      showResult(r);
+      addHistory(r, file.name);
+    } catch (e) {
+      console.error(e);
+      whenViewer((v) => v.setState({ state: "error" }));
+      caption("", "No model to show"); errorPanel(e.message || String(e)); setMods("");
+    } finally {
+      busy = false; $("stage").classList.remove("busy");
+    }
+  }
+  function showResult(r) {
+    {
       const man = AeroInfer.manifest();
+      buttons.forEach((b) => b.setAttribute("aria-pressed", "false"));
       setMods(r.modality);
       const reg = window.__AERO_MODELS || {}, title = r.subtype || r.label;
       whenViewer((v) => v.setState({ state: r.rejected ? "low" : "result", cls: r.class, model: r.model_key || "" }));
@@ -456,13 +531,145 @@ window.__AERO_MODELS = {};
       caption(title, hint, { low: r.rejected });
       resultPanel(r, man); evidence(r); breakdown(r, man);
       factsPanel(!r.rejected && r.subtype ? factsFor(r.subtype) : null);
-    } catch (e) {
-      console.error(e);
-      whenViewer((v) => v.setState({ state: "error" }));
-      caption("", "No model to show"); errorPanel(e.message || String(e)); setMods("");
-    } finally {
-      busy = false; $("stage").classList.remove("busy");
     }
+  }
+
+  // ------------------------------------------------------------ history (this visit: full results; earlier visits: summaries)
+  const HKEY = "aero-history-v1", history = [];
+  function thumbOf(c, w = 108, h = 76) {
+    if (!c) return "";
+    const t = document.createElement("canvas"); t.width = w; t.height = h;
+    const g = t.getContext("2d"), s = Math.max(w / c.width, h / c.height);
+    g.fillStyle = "#111"; g.fillRect(0, 0, w, h);
+    g.drawImage(c, (w - c.width * s) / 2, (h - c.height * s) / 2, c.width * s, c.height * s);
+    return t.toDataURL("image/jpeg", 0.7);
+  }
+  function addHistory(r, name) {
+    history.unshift({ name, modality: r.modality, label: r.label, model: r.rejected ? "" : (r.subtype || ""), conf: r.confidence, rejected: r.rejected,
+      thumb: thumbOf(r.modality === "image" ? (r.cutoutSquare || r.input) : r.input), when: Date.now(), r });
+    history.splice(8);
+    try { localStorage.setItem(HKEY, JSON.stringify(history.map(({ r, ...rest }) => rest))); } catch (e) {}
+    renderHistory();
+  }
+  function renderHistory() {
+    $("history-wrap").hidden = !history.length;
+    $("history").innerHTML = history.map((h, i) => `<button type="button" class="hist${h.rejected ? " low" : ""}${h.r ? "" : " old"}" data-i="${i}"
+      title="${h.r ? "Show this result again" : "From an earlier visit: drop the file again to see the full result"}">
+      <img src="${h.thumb}" alt=""><span><span class="hn">${esc(h.label)}</span><br><span class="hf">${h.model ? esc(h.model) + " · " : ""}${esc(MOD[h.modality])} · ${esc(h.name)}</span></span>
+      <span class="hp">${Math.round(h.conf * 100)}%</span></button>`).join("");
+  }
+  $("history").addEventListener("click", (e) => {
+    const b = e.target.closest(".hist"); if (!b || busy) return;
+    const h = history[+b.dataset.i]; if (h && h.r) { $("file-name").textContent = h.name; showResult(h.r); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  });
+  $("hist-clear").addEventListener("click", () => { history.splice(0); try { localStorage.removeItem(HKEY); } catch (e) {} renderHistory(); });
+  try { (JSON.parse(localStorage.getItem(HKEY) || "[]") || []).forEach((h) => history.push(h)); } catch (e) {}
+  renderHistory();
+
+  // ------------------------------------------------------------ live camera
+  let camStream = null;
+  function closeCam() { if (camStream) camStream.getTracks().forEach((t) => t.stop()); camStream = null; $("cam").classList.remove("show"); }
+  $("cam-btn").addEventListener("click", async () => {
+    if (!enabled || busy) return;
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
+      const v = $("cam-video"); v.srcObject = camStream; await v.play();
+      $("cam").classList.add("show"); $("cam-shot").focus();
+    } catch (e) { closeCam(); errorPanel("The camera could not be opened. Allow camera access in the browser, or drop a photo instead."); }
+  });
+  $("cam-cancel").addEventListener("click", closeCam);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && camStream) closeCam(); });
+  $("cam-shot").addEventListener("click", () => {
+    const v = $("cam-video"), c = document.createElement("canvas");
+    c.width = v.videoWidth; c.height = v.videoHeight; c.getContext("2d").drawImage(v, 0, 0);
+    closeCam();
+    c.toBlob((b) => b && run(new File([b], "camera-photo.jpg", { type: "image/jpeg" })), "image/jpeg", 0.92);
+  });
+
+  // ------------------------------------------------------------ live microphone (recorded, then converted to WAV for the model)
+  let rec = null, recTimer = null;
+  function wavFile(buf) {
+    const ch = buf.numberOfChannels, n = buf.length, sr = buf.sampleRate, mono = new Float32Array(n);
+    for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / ch; }
+    const out = new DataView(new ArrayBuffer(44 + n * 2)), str = (o, t) => { for (let i = 0; i < t.length; i++) out.setUint8(o + i, t.charCodeAt(i)); };
+    str(0, "RIFF"); out.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt "); out.setUint32(16, 16, true); out.setUint16(20, 1, true);
+    out.setUint16(22, 1, true); out.setUint32(24, sr, true); out.setUint32(28, sr * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true);
+    str(36, "data"); out.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, mono[i])) * 0x7fff, true);
+    return new File([out.buffer], "microphone.wav", { type: "audio/wav" });
+  }
+  function stopRec() { if (rec && rec.state === "recording") rec.stop(); }
+  $("mic-btn").addEventListener("click", async () => {
+    if (rec && rec.state === "recording") return stopRec();
+    if (!enabled || busy) return;
+    if (!window.MediaRecorder) return errorPanel("This browser cannot record sound. Try Chrome, Edge or Firefox, or drop a recording instead.");
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { return errorPanel("The microphone could not be opened. Allow microphone access in the browser, or drop a recording instead."); }
+    const chunks = [], btn = $("mic-btn"), label = btn.querySelector("span");
+    rec = new MediaRecorder(stream);
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onstop = async () => {
+      clearInterval(recTimer); stream.getTracks().forEach((t) => t.stop());
+      btn.classList.remove("rec"); label.textContent = "Record sound";
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const buf = await ctx.decodeAudioData(await new Blob(chunks).arrayBuffer()); ctx.close();
+        run(wavFile(buf));
+      } catch (e) { errorPanel("The recording could not be read. Try again, or drop a recording instead."); }
+    };
+    rec.start();
+    let left = 10; btn.classList.add("rec"); label.textContent = `Stop (${left} s)`;
+    recTimer = setInterval(() => { left--; label.textContent = `Stop (${left} s)`; if (left <= 0) stopRec(); }, 1000);
+  });
+
+  // ------------------------------------------------------------ comparison mode
+  const slotFiles = [null, null];
+  document.querySelectorAll("#compare-sec input[type=file]").forEach((inp) => {
+    inp.addEventListener("change", () => {
+      const f = inp.files[0]; if (!f) return;
+      slotFiles[+inp.dataset.slot] = f; inp.closest("label").querySelector(".file").textContent = f.name; inp.value = "";
+      if (slotFiles[0] && slotFiles[1]) compare();
+    });
+    const lab = inp.closest("label");
+    ["dragenter", "dragover"].forEach((t) => lab.addEventListener(t, (e) => { e.preventDefault(); if (enabled) lab.classList.add("over"); }));
+    ["dragleave", "drop"].forEach((t) => lab.addEventListener(t, () => lab.classList.remove("over")));
+    lab.addEventListener("drop", (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return;
+      slotFiles[+inp.dataset.slot] = f; lab.querySelector(".file").textContent = f.name; if (slotFiles[0] && slotFiles[1]) compare(); });
+  });
+  function card(r, title) {
+    const pct = Math.round(r.confidence * 100), shown = r.modality === "image" ? (r.cutoutSquare || r.input) : r.input;
+    const fine = r.subtype ? `<div class="small">Closest model: ${esc(r.subtype)}</div>` : "";
+    const bars = CLASSES.map((c, i) => `<div class="bar${i === r.probs.indexOf(Math.max(...r.probs)) ? " top" : ""}"><span>${PRETTY[c]}</span><span class="pct">${Math.round(r.probs[i] * 100)}%</span>
+      <div class="track"><div class="fill" style="--i:${i};width:${(r.probs[i] * 100).toFixed(1)}%;background:${COLOR[c]}"></div></div></div>`).join("");
+    return `<div class="panel ccard${r.rejected ? " low" : ""}"><h3>${esc(title)} · ${esc(MOD[r.modality])}</h3><img src="${img(shown)}" alt="">
+      <div class="big2">${esc(r.label)}<em>${pct}%</em></div>${fine}<div class="bars">${bars}</div></div>`;
+  }
+  async function compare() {
+    if (!enabled) return;
+    const out = $("compare-out");
+    while (busy) await new Promise((ok) => setTimeout(ok, 200));
+    busy = true;
+    const res = [];
+    try {
+      for (let k = 0; k < 2; k++) {
+        out.innerHTML = `<p class="lede2" style="margin-top:18px">Analysing the ${k ? "second" : "first"} file…</p>`;
+        res.push(await AeroInfer.analyse(slotFiles[k], (m) => { out.innerHTML = `<p class="lede2" style="margin-top:18px">${k ? "Second" : "First"} file: ${esc(m)}</p>`; }));
+      }
+    } catch (e) {
+      out.innerHTML = `<div class="panel low" style="margin-top:18px"><h3>Comparison stopped</h3><p>${esc(e.message || String(e))}</p></div>`; busy = false; return;
+    }
+    busy = false;
+    const [a, b] = res, same = a.class === b.class;
+    const avg = a.probs.map((p, i) => (p + b.probs[i]) / 2), ai = avg.indexOf(Math.max(...avg));
+    let verdict = same ? `<b>Both files point to the same type: ${esc(a.label.toLowerCase())}</b> (${Math.round(a.confidence * 100)}% and ${Math.round(b.confidence * 100)}%).`
+      : `<b>The two files disagree:</b> the first looks like a ${esc(a.label.toLowerCase())} (${Math.round(a.confidence * 100)}%), the second like a ${esc(b.label.toLowerCase())} (${Math.round(b.confidence * 100)}%).`;
+    if (same && a.subtype && b.subtype) verdict += a.subtype === b.subtype ? ` Both also match the same model, the ${esc(a.subtype)}.` : ` Closest models: ${esc(a.subtype)} and ${esc(b.subtype)}.`;
+    verdict += ` Taken together, the most likely type is <b>${esc(PRETTY[CLASSES[ai]].toLowerCase())}</b> (${Math.round(avg[ai] * 100)}% on average).`;
+    if (a.modality !== b.modality && (a.modality === "audio" || b.modality === "audio")) verdict += " The sound model was never trained on fighter jets, so a sound can't confirm a fighter.";
+    out.innerHTML = `<div class="cmp-cards">${card(a, "First file")}${card(b, "Second file")}</div><p class="verdict">${verdict}</p>`;
+    slotFiles[0] = slotFiles[1] = null;
+    document.querySelectorAll("#compare-sec .slot .file").forEach((n) => (n.textContent += " ✓"));
   }
   const input = $("file"), drop = $("drop");
   input.addEventListener("change", () => { if (input.files[0]) run(input.files[0]); input.value = ""; });
@@ -483,6 +690,8 @@ window.__AERO_MODELS = {};
     $("status-text").textContent = enabled ? "Recognition runs in your browser" : "3D only: models not published yet";
     drop.classList.toggle("disabled", !enabled);
     input.disabled = !enabled;
+    $("cam-btn").disabled = $("mic-btn").disabled = !enabled || !navigator.mediaDevices;
+    document.querySelectorAll("#compare-sec .slot").forEach((l) => { l.classList.toggle("disabled", !enabled); l.querySelector("input").disabled = !enabled; });
     $("note-off").classList.toggle("show", !enabled);
   });
 })();
