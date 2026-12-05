@@ -135,6 +135,62 @@
     }
     return out;
   }
+
+  // Where the mask_crop / crop window sits in the original image (same rule as applyMask).
+  function cropGeometry(mask, W, H, minArea = 0.005, margin = 0.12) {
+    let n = 0, x1 = W, y1 = H, x2 = 0, y2 = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (mask[y * W + x]) {
+      n++; if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y;
+    }
+    if (n / (W * H) < minArea) return null;
+    let side = Math.floor(Math.max(y2 - y1, x2 - x1) * (1 + 2 * margin)) + 1;
+    side = Math.min(side, Math.max(H, W));
+    const cy = Math.floor((y1 + y2) / 2), cx = Math.floor((x1 + x2) / 2);
+    const y0 = Math.max(0, cy - Math.floor(side / 2)), x0 = Math.max(0, cx - Math.floor(side / 2));
+    return { x0, y0, x3: Math.min(W, x0 + side), y3: Math.min(H, y0 + side), x1, y1, x2, y2 };
+  }
+
+  // Turns a CAM heatmap into numbers that can be put into words:
+  // how much of the attention fell on the aircraft, where the hottest area is, and how concentrated it is.
+  function imageAttention(cam, h, w, mask, W, H) {
+    const tot = cam.reduce((a, b) => a + b, 0) || 1;
+    let cxw = 0, cyw = 0;
+    for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) { const v = cam[i * w + j]; cxw += v * (j + 0.5) / w; cyw += v * (i + 0.5) / h; }
+    cxw /= tot; cyw /= tot;
+    const sorted = Array.from(cam).sort((a, b) => b - a), k = Math.max(1, Math.round(cam.length * 0.15));
+    const concentration = sorted.slice(0, k).reduce((a, b) => a + b, 0) / tot;   // share held by the hottest 15% of cells
+    const out = { concentration, onAircraft: null, rx: cxw, ry: cyw };
+    const g = mask && cropGeometry(mask, W, H);
+    if (!g) return out;
+    const cw = (g.x3 - g.x0) / w, ch = (g.y3 - g.y0) / h;
+    let on = 0;
+    for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) {
+      let hit = 0, all = 0;
+      for (let yy = g.y0 + i * ch; yy < g.y0 + (i + 1) * ch; yy += Math.max(1, ch / 6))
+        for (let xx = g.x0 + j * cw; xx < g.x0 + (j + 1) * cw; xx += Math.max(1, cw / 6)) {
+          all++; if (mask[Math.min(H - 1, Math.floor(yy)) * W + Math.min(W - 1, Math.floor(xx))]) hit++;
+        }
+      on += cam[i * w + j] * (all ? hit / all : 0);
+    }
+    out.onAircraft = on / tot;
+    // hottest point relative to the aircraft's own box (0 = left/top edge, 1 = right/bottom edge)
+    const px = g.x0 + cxw * (g.x3 - g.x0), py = g.y0 + cyw * (g.y3 - g.y0);
+    out.rx = Math.min(1, Math.max(0, (px - g.x1) / Math.max(1, g.x2 - g.x1)));
+    out.ry = Math.min(1, Math.max(0, (py - g.y1) / Math.max(1, g.y2 - g.y1)));
+    return out;
+  }
+
+  // Spectrogram heatmap -> which pitch and which part of the five-second piece mattered.
+  function audioAttention(cam, h, w) {
+    const tot = cam.reduce((a, b) => a + b, 0) || 1, a = man.audio;
+    let fr = 0, tc = 0;
+    for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) { const v = cam[i * w + j]; fr += v * (i + 0.5) / h; tc += v * (j + 0.5) / w; }
+    fr /= tot; tc /= tot;
+    const lo = hzToMel(0), hi = hzToMel(a.sr / 2), hz = melToHz(lo + (1 - fr) * (hi - lo));   // image row 0 is the highest pitch
+    const sorted = Array.from(cam).sort((x, y) => y - x), k = Math.max(1, Math.round(cam.length * 0.15));
+    return { hz, seconds: tc * a.window_s, concentration: sorted.slice(0, k).reduce((x, y) => x + y, 0) / tot };
+  }
+
   function maskCanvas(mask, W, H) {
     const c = canvas(W, H), g = c.getContext("2d"), d = g.createImageData(W, H);
     for (let i = 0; i < W * H; i++) {
@@ -222,7 +278,8 @@
     let note = "";
     if (mask) { let n = 0; for (let i = 0; i < mask.length; i++) if (mask[i]) n++; if (n / mask.length < 0.005) note = "No aircraft-shaped object was segmented"; }
     const out = { input: img, mask: mask ? maskCanvas(mask, img.width, img.height) : null, maskRaw: mask, cutout: cut, probs: r.probs, note };
-    if (withCam) { const S = 640; out.gradcam = overlay(cut, r.cam, r.h, r.w, S, S); out.cutoutSquare = drawTo(cut, S, S); }
+    if (withCam) { const S = 640; out.gradcam = overlay(cut, r.cam, r.h, r.w, S, S); out.cutoutSquare = drawTo(cut, S, S);
+      out.attention = imageAttention(r.cam, r.h, r.w, man.mask_mode === "none" ? null : mask, img.width, img.height); }
     return out;
   }
 
@@ -327,7 +384,8 @@
     const S = man.cls_size * 2;
     const shown = colourise(specs[best], S * 2, S);
     const out = { input: shown, probs, n_windows: specs.length, window_probs: all };
-    if (withCam) { const r = await classify("audio", specs[best], true); out.gradcam = overlay(shown, r.cam, r.h, r.w, shown.width, shown.height); }
+    if (withCam) { const r = await classify("audio", specs[best], true); out.gradcam = overlay(shown, r.cam, r.h, r.w, shown.width, shown.height);
+      out.attention = audioAttention(r.cam, r.h, r.w); out.best_window = best; }
     return out;
   }
 
@@ -350,6 +408,60 @@
         resolve(frames);
       };
     });
+  }
+
+
+  // ================================================================ plain-language explanation
+  const pct = (p) => `${Math.round(p * 100)}%`;
+  function explain(res) {
+    const lines = [], P = man.pretty, C = man.classes;
+    const order = res.probs.map((p, i) => [p, i]).sort((x, y) => y[0] - x[0]);
+    const [[p1], [p2, i2]] = order, label = res.label;
+    const word = p1 >= 0.85 ? "very confident" : p1 >= 0.7 ? "confident" : p1 >= man.reject_threshold ? "fairly sure" : "not sure";
+    lines.push(res.rejected
+      ? `Best guess: ${label.toLowerCase()} at ${pct(p1)}. That is below the ${pct(man.reject_threshold)} limit, so treat it as a guess, and the file may not show an aircraft at all.`
+      : `${label}, ${pct(p1)}: the model is ${word}.`);
+    if (p2 >= 0.03) lines.push(`Second choice: ${P[C[i2]].toLowerCase()} at ${pct(p2)}.` + (p1 - p2 < 0.15 ? " The two are close, so this one was hard to separate." : ""));
+    const at = res.attention;
+    if (res.modality !== "audio" && at) {
+      if (at.onAircraft !== null) {
+        const on = at.onAircraft;
+        lines.push(on >= 0.6 ? `It judged the aircraft itself: ${pct(on)} of its attention fell on the aircraft and not on the sky or the ground.`
+          : on >= 0.4 ? `About ${pct(on)} of its attention fell on the aircraft; the rest was on the area around it.`
+          : `Only ${pct(on)} of its attention fell on the aircraft, so the answer may rest on the background more than on the aircraft.`);
+      }
+      const hx = at.rx < 0.35 ? "left end" : at.rx > 0.65 ? "right end" : "middle";
+      const vy = at.ry < 0.35 ? "upper" : at.ry > 0.65 ? "lower" : "";
+      const hint = hx === "middle" ? "around the wings and body" : "the nose or the tail";
+      const vhint = vy === "upper" ? ", where the tail fin, cockpit or rotor usually are" : vy === "lower" ? ", where the engines, wheels or underside usually are" : "";
+      lines.push(`The strongest area was the ${vy ? vy + " " : ""}${hx} of the aircraft (${hint}${vhint}).` +
+        (at.concentration >= 0.45 ? " Its attention was concentrated on that one area." : " Its attention was spread across much of the aircraft."));
+    }
+    if (res.modality === "audio" && at) {
+      const hz = at.hz, band = hz < 300 ? "low-pitched sound (below about 300 Hz), such as engine rumble or rotor thump"
+        : hz < 2000 ? "mid-pitched sound (about 300 to 2,000 Hz), such as the tone of propellers or engines" : "high-pitched sound (above about 2,000 Hz), such as the whine of jet engines";
+      lines.push(`In the clearest five-second piece it listened mostly to ${band}, around ${at.seconds.toFixed(1)} s into that piece.`);
+      if (res.window_probs && res.window_probs.length > 1) {
+        const agree = res.window_probs.filter((p) => p.indexOf(Math.max(...p)) === res.probs.indexOf(p1)).length;
+        lines.push(`${agree} of ${res.window_probs.length} five-second pieces chose ${label.toLowerCase()}.`);
+      }
+      if (res.class !== "fighter_jet") lines.push("The sound model was never trained on fighter jets, so it cannot suggest one.");
+    }
+    if (res.modality === "video" && res.votes) {
+      const v = res.votes[C.indexOf(res.class)];
+      lines.push(`${v} of ${res.n_frames} video frames chose ${label.toLowerCase()}.`);
+      if (res.audio_probs) {
+        const ai = res.audio_probs.indexOf(Math.max(...res.audio_probs));
+        lines.push(C[ai] === res.class ? `The soundtrack agreed (${P[C[ai]].toLowerCase()}, ${pct(res.audio_probs[ai])}).`
+          : `The soundtrack suggested ${P[C[ai]].toLowerCase()} (${pct(res.audio_probs[ai])}), but the frames outweighed it.`);
+      }
+    }
+    if (res.subtypes && res.subtypes.length && !res.rejected) {
+      const [[n, q], second] = res.subtypes;
+      lines.push(res.subtype ? `Among ${label.toLowerCase()} models it looks most like the ${n} (${pct(q)})` + (second && second[1] >= 0.1 ? `, ahead of the ${second[0]} (${pct(second[1])}).` : ".")
+        : `It could not pin down the exact model: the closest is the ${n} at only ${pct(q)}.`);
+    }
+    return lines;
   }
 
   // ================================================================ main
@@ -408,6 +520,7 @@
       onProgress("Checking which aircraft model…");
       await whichModel(frames[best], shown.maskRaw, res);
     }
+    res.explanation = explain(res);
     return res;
   }
 
